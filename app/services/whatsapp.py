@@ -60,9 +60,12 @@ def send_whatsapp_message(to_phone_number: str, body: str) -> dict:
         return {"status": "simulated", "demo_mode": True, "sid": None, "to": to_whatsapp}
 
     client = _get_twilio_client()
+    from_number = settings.twilio_whatsapp_from
+    from_whatsapp = from_number if from_number.startswith("whatsapp:") else f"whatsapp:{from_number}"
+
     try:
         message = client.messages.create(
-            from_=settings.twilio_whatsapp_from,
+            from_=from_whatsapp,
             to=to_whatsapp,
             body=body,
         )
