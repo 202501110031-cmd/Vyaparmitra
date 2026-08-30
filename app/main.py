@@ -106,7 +106,10 @@ def serve_dashboard():
     """Serves the Vyaparmitra AI Executive Studio frontend."""
     index_file = FRONTEND_DIR / "index.html"
     if index_file.exists():
-        return FileResponse(str(index_file))
+        return FileResponse(
+            str(index_file),
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
     return HTMLResponse("<h1>Vyaparmitra API running. Open frontend/index.html in browser.</h1>")
 
 
@@ -114,7 +117,11 @@ def serve_dashboard():
 def serve_css():
     css_file = FRONTEND_DIR / "styles.css"
     if css_file.exists():
-        return FileResponse(str(css_file), media_type="text/css")
+        return FileResponse(
+            str(css_file),
+            media_type="text/css",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
     return JSONResponse(status_code=404, content={"detail": "Not found"})
 
 
@@ -122,7 +129,11 @@ def serve_css():
 def serve_js():
     js_file = FRONTEND_DIR / "app.js"
     if js_file.exists():
-        return FileResponse(str(js_file), media_type="application/javascript")
+        return FileResponse(
+            str(js_file),
+            media_type="application/javascript",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
     return JSONResponse(status_code=404, content={"detail": "Not found"})
 
 

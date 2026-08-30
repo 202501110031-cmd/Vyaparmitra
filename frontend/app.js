@@ -3,9 +3,14 @@
  * Integrates: Leaflet Map (OpenStreetMap), Chart.js, and Vyaparmitra FastAPI Backend
  */
 
-// Configuration
-const API_BASE = "http://127.0.0.1:8000/api/v1";
-const API_FALLBACK = "http://127.0.0.1:8000/api";
+// Configuration - Dynamically resolves origin to prevent cross-origin/CORS blocks
+const API_BASE = (typeof window !== "undefined" && window.location && window.location.origin && window.location.origin.startsWith("http"))
+  ? `${window.location.origin}/api/v1`
+  : "http://127.0.0.1:8000/api/v1";
+
+const API_FALLBACK = (typeof window !== "undefined" && window.location && window.location.origin && window.location.origin.startsWith("http"))
+  ? `${window.location.origin}/api`
+  : "http://127.0.0.1:8000/api";
 
 // Application State
 const state = {
@@ -695,45 +700,58 @@ async function handleChatInput(userText) {
   elements.chatMessages.appendChild(thinkingEl);
   elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
 
-  // Prepare Live Grounded Business Context
+  // Prepare Live Grounded Business Context with complete null-safety
   const context = {
-    category: state.category,
-    lat: state.lat,
-    lng: state.lng,
-    radius_km: state.radius_km,
-    shops_count: elements.statShopsCount.textContent || "Unknown",
-    population: elements.statPopulation.textContent || "Unknown",
-    competitors_count: elements.statCompetitorsCount.textContent || "0",
-    nearest_dist: elements.statNearestDist.textContent || "Unknown",
-    fixed_cost: state.fixed_cost,
-    profit_per_unit: state.profit_per_unit,
-    breakeven_units: elements.kpiBreakevenUnits.textContent || "Unknown",
-    daily_target: elements.kpiDailyTarget.textContent || "Unknown",
+    category: state.category || "General",
+    lat: state.lat || 18.5204,
+    lng: state.lng || 73.8567,
+    radius_km: state.radius_km || 5.0,
+    shops_count: elements.statShopsCount?.textContent || "Unknown",
+    population: elements.statPopulation?.textContent || "Unknown",
+    competitors_count: elements.statCompetitorsCount?.textContent || "0",
+    nearest_dist: elements.statNearestDist?.textContent || "Unknown",
+    fixed_cost: state.fixed_cost || 20000,
+    profit_per_unit: state.profit_per_unit || 100,
+    breakeven_units: elements.kpiBreakevenUnits?.textContent || "Unknown",
+    daily_target: elements.kpiDailyTarget?.textContent || "Unknown",
   };
 
   try {
     let responseText = null;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
+
     try {
       const res = await fetch(`${API_BASE}/analytics/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: userText, context: context }),
+        signal: controller.signal,
       });
       if (res.ok) {
         const json = await res.json();
         responseText = json.response;
+      } else {
+        console.warn(`Primary chat status ${res.status}:`, await res.text());
       }
     } catch (e) {
-      console.warn("Direct /api/v1/analytics/chat failed, attempting fallback:", e);
-      const fallbackRes = await fetch(`${API_FALLBACK}/analytics/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: userText, context: context }),
-      });
-      if (fallbackRes.ok) {
-        const json = await fallbackRes.json();
-        responseText = json.response;
+      console.warn("Direct chat endpoint attempt failed, trying fallback:", e);
+      try {
+        const fallbackRes = await fetch(`${API_FALLBACK}/analytics/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: userText, context: context }),
+          signal: controller.signal,
+        });
+        if (fallbackRes.ok) {
+          const json = await fallbackRes.json();
+          responseText = json.response;
+        }
+      } catch (err2) {
+        console.warn("Fallback chat endpoint also failed:", err2);
       }
+    } finally {
+      clearTimeout(timeoutId);
     }
 
     // Remove thinking indicator
@@ -751,15 +769,15 @@ async function handleChatInput(userText) {
     } else {
       appendBotMessage(`
         <p>I am analyzing your <strong>${state.category.toUpperCase()}</strong> setup at coordinates <strong>${state.lat}, ${state.lng}</strong>.</p>
-        <p>Your current monthly overhead is <strong>₹${state.fixed_cost.toLocaleString()}</strong> requiring <strong>${elements.kpiDailyTarget.textContent} daily sales</strong> to break even.</p>
-        <p><em>(Tip: Make sure the FastAPI backend is running on port 8000 with your Gemini key to receive streaming insights.)</em></p>
+        <p>Your current monthly overhead is <strong>₹${state.fixed_cost.toLocaleString()}</strong> requiring <strong>${elements.kpiDailyTarget?.textContent || 'several'} daily sales</strong> to break even.</p>
+        <p><em>(Tip: Make sure the FastAPI server is running on port 8000 and try refreshing your browser window.)</em></p>
       `);
     }
   } catch (err) {
     console.error("Chatbot generation error:", err);
     const thinkingNode = document.getElementById(thinkingId);
     if (thinkingNode) thinkingNode.remove();
-    appendBotMessage(`<p style="color:#f87171;">⚠️ Network connection error connecting to Gemini AI. Please ensure your backend is running at http://127.0.0.1:8000.</p>`);
+    appendBotMessage(`<p style="color:#f87171;">⚠️ Network connection error connecting to Gemini AI. Please refresh the page (Ctrl+F5) and ensure backend is running.</p>`);
   }
 }
 
