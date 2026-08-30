@@ -103,12 +103,44 @@ const elements = {
 let map = null;
 
 window.addEventListener("DOMContentLoaded", () => {
-  initMap();
-  initChart();
-  bindEvents();
-  checkBackendHealth();
-  // Run initial market overview
-  runFullAnalysis();
+  // 1. Bind UI events first so buttons and chat are immediately interactive
+  try {
+    bindEvents();
+  } catch (err) {
+    console.error("UI event binding error:", err);
+  }
+
+  // 2. Safely initialize Map (independent of Leaflet network latency)
+  try {
+    if (typeof L !== "undefined") {
+      initMap();
+    } else {
+      console.warn("Leaflet library not ready yet");
+    }
+  } catch (err) {
+    console.warn("Map initialization deferred:", err);
+  }
+
+  // 3. Safely initialize Chart.js
+  try {
+    if (typeof Chart !== "undefined") {
+      initChart();
+    } else {
+      console.warn("Chart.js library not ready yet");
+    }
+  } catch (err) {
+    console.warn("Chart initialization deferred:", err);
+  }
+
+  // 4. Backend Health Check
+  try {
+    checkBackendHealth();
+  } catch (err) {}
+
+  // 5. Initial market overview
+  try {
+    runFullAnalysis();
+  } catch (err) {}
 });
 
 // ==============================================================================
@@ -640,25 +672,29 @@ async function simulateWhatsAppResponse(replyText, isDistress = false) {
 // Mitra AI Chatbot Logic
 // ==============================================================================
 function appendUserMessage(text) {
+  const container = elements.chatMessages || document.getElementById("chatMessages");
+  if (!container) return;
   const msgEl = document.createElement("div");
   msgEl.className = "chat-msg user-msg";
   msgEl.innerHTML = `
     <div class="msg-avatar">👤</div>
     <div class="msg-bubble"><p>${escapeHtml(text)}</p></div>
   `;
-  elements.chatMessages.appendChild(msgEl);
-  elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+  container.appendChild(msgEl);
+  container.scrollTop = container.scrollHeight;
 }
 
 function appendBotMessage(html) {
+  const container = elements.chatMessages || document.getElementById("chatMessages");
+  if (!container) return;
   const msgEl = document.createElement("div");
   msgEl.className = "chat-msg bot-msg";
   msgEl.innerHTML = `
     <div class="msg-avatar">🤖</div>
     <div class="msg-bubble">${html}</div>
   `;
-  elements.chatMessages.appendChild(msgEl);
-  elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+  container.appendChild(msgEl);
+  container.scrollTop = container.scrollHeight;
 }
 
 function formatMarkdown(text) {
@@ -680,10 +716,13 @@ function formatMarkdown(text) {
 }
 
 async function handleChatInput(userText) {
-  if (!userText.trim()) return;
+  if (!userText || typeof userText !== "string" || !userText.trim()) return;
+
+  const chatInput = elements.chatInput || document.getElementById("chatInput");
+  const chatMessages = elements.chatMessages || document.getElementById("chatMessages");
 
   appendUserMessage(userText);
-  elements.chatInput.value = "";
+  if (chatInput) chatInput.value = "";
 
   // Append Thinking Indicator
   const thinkingId = "thinking-" + Date.now();
@@ -697,8 +736,10 @@ async function handleChatInput(userText) {
       <span style="color:#818cf8; font-size:0.8rem;">Mitra AI is thinking & reasoning through your numbers...</span>
     </div>
   `;
-  elements.chatMessages.appendChild(thinkingEl);
-  elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+  if (chatMessages) {
+    chatMessages.appendChild(thinkingEl);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
 
   // Prepare Live Grounded Business Context with complete null-safety
   const context = {
@@ -785,55 +826,106 @@ async function handleChatInput(userText) {
 // Event Listeners & Bindings
 // ==============================================================================
 function bindEvents() {
-  // City Select
-  elements.citySelect.addEventListener("change", (e) => {
-    const [lat, lng] = e.target.value.split(",").map(Number);
-    state.lat = lat;
-    state.lng = lng;
-    updateMapCenter(lat, lng);
-    runFullAnalysis();
-  });
+  // 1. Chat Form, Send Button & Enter Key (Priority Binding)
+  const chatForm = elements.chatForm || document.getElementById("chatForm");
+  const chatInput = elements.chatInput || document.getElementById("chatInput");
+  const btnSend = document.getElementById("btnSendMessage");
 
-  // Radius Select
-  elements.radiusSelect.addEventListener("change", (e) => {
-    state.radius_km = parseFloat(e.target.value);
-    updateMapCenter(state.lat, state.lng);
-    runFullAnalysis();
-  });
+  if (chatForm) {
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (chatInput && chatInput.value) {
+        handleChatInput(chatInput.value);
+      }
+    });
+  }
 
-  // Category Select
-  elements.categorySelect.addEventListener("change", (e) => {
-    state.category = e.target.value;
-    runFullAnalysis();
-  });
+  if (btnSend) {
+    btnSend.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (chatInput && chatInput.value) {
+        handleChatInput(chatInput.value);
+      }
+    });
+  }
 
-  // Run Analysis Button
-  elements.btnRunAnalysis.addEventListener("click", () => {
-    runFullAnalysis();
-  });
+  if (chatInput) {
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        if (chatInput.value) {
+          handleChatInput(chatInput.value);
+        }
+      }
+    });
+  }
 
-  // Tab Switching
-  elements.tabBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      elements.tabBtns.forEach((b) => b.classList.remove("active"));
-      elements.tabContents.forEach((c) => c.classList.remove("active"));
-
-      btn.classList.add("active");
-      const targetTab = btn.getAttribute("data-tab");
-      document.getElementById(targetTab).classList.add("active");
+  // Prompt Chips
+  const chips = elements.chips || document.querySelectorAll(".chip");
+  chips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      handleChatInput(chip.getAttribute("data-prompt"));
     });
   });
 
-  // Chat Form
-  elements.chatForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    handleChatInput(elements.chatInput.value);
-  });
+  // Clear Chat
+  if (elements.btnClearChat) {
+    elements.btnClearChat.addEventListener("click", () => {
+      elements.chatMessages.innerHTML = `
+        <div class="chat-msg bot-msg">
+          <div class="msg-avatar">🤖</div>
+          <div class="msg-bubble"><p>Chat history cleared. How can I assist your business today?</p></div>
+        </div>
+      `;
+    });
+  }
 
-  // Prompt Chips
-  elements.chips.forEach((chip) => {
-    chip.addEventListener("click", () => {
-      handleChatInput(chip.getAttribute("data-prompt"));
+  // City Select
+  if (elements.citySelect) {
+    elements.citySelect.addEventListener("change", (e) => {
+      const [lat, lng] = e.target.value.split(",").map(Number);
+      state.lat = lat;
+      state.lng = lng;
+      updateMapCenter(lat, lng);
+      runFullAnalysis();
+    });
+  }
+
+  // Radius Select
+  if (elements.radiusSelect) {
+    elements.radiusSelect.addEventListener("change", (e) => {
+      state.radius_km = parseFloat(e.target.value);
+      updateMapCenter(state.lat, state.lng);
+      runFullAnalysis();
+    });
+  }
+
+  // Category Select
+  if (elements.categorySelect) {
+    elements.categorySelect.addEventListener("change", (e) => {
+      state.category = e.target.value;
+      runFullAnalysis();
+    });
+  }
+
+  // Run Analysis Button
+  if (elements.btnRunAnalysis) {
+    elements.btnRunAnalysis.addEventListener("click", () => {
+      runFullAnalysis();
+    });
+  }
+
+  // Tab Switching
+  const tabBtns = elements.tabBtns || document.querySelectorAll(".tab-btn");
+  tabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
+
+      btn.classList.add("active");
+      const targetTab = btn.getAttribute("data-tab");
+      const targetEl = document.getElementById(targetTab);
+      if (targetEl) targetEl.classList.add("active");
     });
   });
 

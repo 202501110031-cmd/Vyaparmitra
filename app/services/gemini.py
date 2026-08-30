@@ -29,9 +29,10 @@ def call_gemini_llm(prompt: str, system_instruction: Optional[str] = None) -> Op
         logger.debug("GEMINI_API_KEY not configured - skipping LLM generation.")
         return None
 
-    # Fallback candidate models in priority order
-    candidate_models = [settings.gemini_model, "gemini-flash-lite-latest", "gemini-flash-latest"]
-    models = list(dict.fromkeys(candidate_models))
+    # Prioritize fast, active models and avoid rate-limited gemini-3.6-flash
+    models = ["gemini-flash-lite-latest", "gemini-flash-latest"]
+    if settings.gemini_model and settings.gemini_model != "gemini-3.6-flash" and settings.gemini_model not in models:
+        models.insert(0, settings.gemini_model)
 
     payload: Dict[str, Any] = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -52,7 +53,7 @@ def call_gemini_llm(prompt: str, system_instruction: Optional[str] = None) -> Op
             f"?key={settings.gemini_api_key}"
         )
         try:
-            response = httpx.post(url, json=payload, timeout=15.0)
+            response = httpx.post(url, json=payload, timeout=8.0)
             if response.status_code == 200:
                 data = response.json()
                 candidates = data.get("candidates", [])
