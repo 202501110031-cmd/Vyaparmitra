@@ -4,7 +4,7 @@ Pydantic models for AI/Analytics Lead features (Features 4, 5, 6):
 - Hyperlocal Opportunity Scoring
 - Factual Grounded SWOT Analysis
 """
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -94,3 +94,13 @@ class MarketBriefResponse(BaseModel):
     opportunity_score: float
     grade: str
     executive_summary: str
+
+
+class ChatAdvisorRequest(BaseModel):
+    message: str = Field(..., description="Entrepreneur's query or prompt")
+    context: Optional[Dict[str, Any]] = Field(default=None, description="Current geospatial, competitor and financial metrics")
+
+
+class ChatAdvisorResponse(BaseModel):
+    response: str
+    status: str = "success"

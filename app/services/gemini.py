@@ -21,7 +21,7 @@ logger = logging.getLogger("gemini_service")
 
 def call_gemini_llm(prompt: str, system_instruction: Optional[str] = None) -> Optional[str]:
     """
-    Executes a prompt against the Google Gemini API (gemini-3.6-flash).
+    Executes a prompt against Google Gemini with automatic model fallback if rate limited.
     Returns text response or None on failure.
     """
     settings = get_settings()
@@ -29,16 +29,15 @@ def call_gemini_llm(prompt: str, system_instruction: Optional[str] = None) -> Op
         logger.debug("GEMINI_API_KEY not configured - skipping LLM generation.")
         return None
 
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
-        f"?key={settings.gemini_api_key}"
-    )
+    # Fallback candidate models in priority order
+    candidate_models = [settings.gemini_model, "gemini-flash-lite-latest", "gemini-flash-latest"]
+    models = list(dict.fromkeys(candidate_models))
 
     payload: Dict[str, Any] = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
-            "temperature": 0.4,
-            "maxOutputTokens": 800,
+            "temperature": 0.6,
+            "maxOutputTokens": 1000,
         },
     }
 
@@ -47,21 +46,82 @@ def call_gemini_llm(prompt: str, system_instruction: Optional[str] = None) -> Op
             "parts": [{"text": system_instruction}]
         }
 
-    try:
-        response = httpx.post(url, json=payload, timeout=12.0)
-        if response.status_code == 200:
-            data = response.json()
-            candidates = data.get("candidates", [])
-            if candidates and "content" in candidates[0]:
-                parts = candidates[0]["content"].get("parts", [])
-                if parts and "text" in parts[0]:
-                    return parts[0]["text"].strip()
-        else:
-            logger.warning("Gemini API error (%s): %s", response.status_code, response.text[:200])
-    except Exception as exc:
-        logger.warning("Gemini API call exception: %s", exc)
+    for model in models:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            f"?key={settings.gemini_api_key}"
+        )
+        try:
+            response = httpx.post(url, json=payload, timeout=15.0)
+            if response.status_code == 200:
+                data = response.json()
+                candidates = data.get("candidates", [])
+                if candidates and "content" in candidates[0]:
+                    parts = candidates[0]["content"].get("parts", [])
+                    if parts and "text" in parts[0]:
+                        return parts[0]["text"].strip()
+            elif response.status_code == 429:
+                logger.warning("Gemini model %s rate limited (429), trying fallback model...", model)
+                continue
+            else:
+                logger.warning("Gemini API error on %s (%s): %s", model, response.status_code, response.text[:200])
+        except Exception as exc:
+            logger.warning("Gemini API call exception on %s: %s", model, exc)
 
     return None
+
+
+def chat_with_advisor(
+    user_message: str,
+    context: Optional[Dict[str, Any]] = None,
+) -> str:
+    """
+    Conversational reasoning engine for the Vyaparmitra AI Advisor.
+    Grounds answers in real-time geospatial POIs, competitor density,
+    break-even metrics, and Indian MSME schemes.
+    """
+    system_instruction = (
+        "You are 'Vyaparmitra AI', an expert, deeply thoughtful micro-enterprise business advisor and credit counselor "
+        "for Indian small shopkeepers, micro-enterprises, and entrepreneurs.\n\n"
+        "Your instructions:\n"
+        "1. Think carefully and give specific, actionable, pragmatic business advice grounded in the entrepreneur's exact numbers and location.\n"
+        "2. When discussing schemes, reference official Indian schemes like PMEGP (subsidy up to 35%), PM MUDRA (Shishu/Kishor/Tarun up to ₹10L), PMFME, or PM SVANidhi.\n"
+        "3. Provide realistic tips on cashflow, supplier negotiation, digital payments (UPI), customer credit ledger (khata), and competitor differentiation.\n"
+        "4. Respond naturally in clear English or Hinglish depending on how the user communicates. Use bullet points and bold text for easy reading.\n"
+        "5. Keep responses insightful, direct, and encouraging without unnecessary filler."
+    )
+
+    ctx_str = ""
+    if context:
+        ctx_str = (
+            f"\n\n--- Current Business Context ---\n"
+            f"- Trade / Category: {context.get('category', 'General')}\n"
+            f"- Location Coordinates: Lat {context.get('lat', 'N/A')}, Lng {context.get('lng', 'N/A')}\n"
+            f"- Trade Catchment Radius: {context.get('radius_km', 5)} km\n"
+            f"- Estimated Population in Radius: {context.get('population', 'Unknown')}\n"
+            f"- Active Commercial Shops in Radius: {context.get('shops_count', 'Unknown')}\n"
+            f"- Direct Competitors Detected: {context.get('competitors_count', 0)}\n"
+            f"- Nearest Competitor Distance: {context.get('nearest_dist', 'N/A')}\n"
+            f"- Monthly Fixed Costs (Rent/Salaries): ₹{context.get('fixed_cost', 20000):,}\n"
+            f"- Unit Profit Margin: ₹{context.get('profit_per_unit', 100):,}\n"
+            f"- Calculated Monthly Break-Even Units: {context.get('breakeven_units', 'N/A')}\n"
+            f"- Daily Target Customers: {context.get('daily_target', 'N/A')}\n"
+            f"--------------------------------\n"
+        )
+
+    prompt = f"{ctx_str}\nUser Question/Message: \"{user_message}\"\n\nProvide your thoughtful, strategic advice:"
+
+    ai_response = call_gemini_llm(prompt, system_instruction=system_instruction)
+    if ai_response:
+        return ai_response
+
+    # Grounded fallback if Gemini network is offline
+    category = context.get('category', 'business') if context else 'business'
+    return (
+        f"Based on your {category} parameters, the key priorities are controlling initial fixed overhead "
+        f"and maintaining a daily customer volume above your break-even threshold. Consider exploring "
+        f"collateral-free credit under PM MUDRA or capital subsidies under PMEGP to protect working capital."
+    )
 
 
 def explain_scheme_eligibility_ai(

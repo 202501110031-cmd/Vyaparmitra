@@ -656,10 +656,22 @@ function appendBotMessage(html) {
   elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
 }
 
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
+function formatMarkdown(text) {
+  if (!text) return "";
+  let html = escapeHtml(text);
+  // Headers
+  html = html.replace(/^### (.*$)/gim, '<h4 style="margin:8px 0 4px 0; color:#818cf8;">$1</h4>');
+  html = html.replace(/^## (.*$)/gim, '<h3 style="margin:10px 0 6px 0; color:#a5b4fc;">$1</h3>');
+  // Bold & Italic
+  html = html.replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>');
+  html = html.replace(/\*(.*?)\*/gim, '<em>$1</em>');
+  // Lists
+  html = html.replace(/^\s*[\-\*]\s+(.*$)/gim, '<li style="margin-left:16px;">$1</li>');
+  html = html.replace(/^\s*\d+\.\s+(.*$)/gim, '<li style="margin-left:16px;">$1</li>');
+  // Paragraphs
+  html = html.replace(/\n\n+/g, '</p><p style="margin-top:6px;">');
+  html = html.replace(/\n/g, '<br/>');
+  return `<p>${html}</p>`;
 }
 
 async function handleChatInput(userText) {
@@ -668,63 +680,86 @@ async function handleChatInput(userText) {
   appendUserMessage(userText);
   elements.chatInput.value = "";
 
-  const query = userText.toLowerCase();
+  // Append Thinking Indicator
+  const thinkingId = "thinking-" + Date.now();
+  const thinkingEl = document.createElement("div");
+  thinkingEl.className = "chat-msg bot-msg";
+  thinkingEl.id = thinkingId;
+  thinkingEl.innerHTML = `
+    <div class="msg-avatar">🤖</div>
+    <div class="msg-bubble" style="display:flex; align-items:center; gap:8px;">
+      <span class="pulse-dot" style="position:static; display:inline-block;"></span>
+      <span style="color:#818cf8; font-size:0.8rem;">Mitra AI is thinking & reasoning through your numbers...</span>
+    </div>
+  `;
+  elements.chatMessages.appendChild(thinkingEl);
+  elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
 
-  // Natural Language Intent Routing
-  if (query.includes("analyze") || query.includes("location") || query.includes("feasibility")) {
-    appendBotMessage(`🔍 Analyzing the currently selected trade (<strong>${state.category}</strong>) around coordinates <strong>${state.lat}, ${state.lng}</strong> within a <strong>${state.radius_km} km</strong> radius...`);
-    await runFullAnalysis();
-    appendBotMessage(`
-      📊 <strong>Analysis Complete!</strong><br/>
-      • Total Shops Detected: <strong>${elements.statShopsCount.textContent}</strong><br/>
-      • Catchment Population: <strong>${elements.statPopulation.textContent}</strong><br/>
-      • Direct Competitors: <strong>${elements.statCompetitorsCount.textContent}</strong><br/>
-      • Opportunity Score: <strong>${elements.scoreValue.textContent}/100</strong> (${elements.scoreGradeBadge.textContent})<br/>
-      <small style="color:#818cf8">Switch to the "Opportunity & SWOT" tab to see full factor weights.</small>
-    `);
-  } else if (query.includes("break-even") || query.includes("breakeven") || query.includes("profit") || query.includes("target")) {
-    recalculateBreakEven();
-    appendBotMessage(`
-      📈 <strong>Break-Even Calculations:</strong><br/>
-      • Monthly Fixed Burden: <strong>₹${state.fixed_cost.toLocaleString()}</strong><br/>
-      • Profit per Unit: <strong>₹${state.profit_per_unit}</strong><br/>
-      • Units Required: <strong>${elements.kpiBreakevenUnits.textContent} units/month</strong><br/>
-      • Daily Sales Target: <strong>${elements.kpiDailyTarget.textContent} customers/day</strong>.<br/>
-      <small style="color:#818cf8">Adjust the sliders in the "Break-Even Math" tab to model changes.</small>
-    `);
-  } else if (query.includes("swot")) {
-    appendBotMessage(`
-      💡 <strong>AI SWOT Breakdown for ${state.category.toUpperCase()}:</strong><br/>
-      • <strong>Strength:</strong> High population density with expanding residential footfall.<br/>
-      • <strong>Weakness:</strong> Working capital pressure during initial 60-day setup.<br/>
-      • <strong>Opportunity:</strong> Unmet demand for formal customer credit and digital payments.<br/>
-      • <strong>Threat:</strong> Price competition from entrenched neighborhood kiranas.
-    `);
-  } else if (query.includes("scheme") || query.includes("subsidy") || query.includes("loan") || query.includes("mudra") || query.includes("pmegp")) {
-    appendBotMessage(`
-      🏛️ <strong>Top Indian MSME Credit Schemes:</strong><br/>
-      1. <strong>PMEGP:</strong> Up to 35% capital subsidy for new manufacturing & service units (loans up to ₹50 Lakh).<br/>
-      2. <strong>PMFME:</strong> 35% subsidy up to ₹10 Lakh specifically for Food Processing enterprises.<br/>
-      3. <strong>PM MUDRA (PMMY):</strong> Collateral-free credit up to ₹10 Lakh in Shishu/Kishor/Tarun tiers.<br/>
-      <small style="color:#818cf8">Click the "Govt Schemes" tab to test your exact eligibility.</small>
-    `);
-  } else if (query.includes("whatsapp") || query.includes("survey") || query.includes("mentor")) {
-    appendBotMessage(`
-      📱 <strong>Post-Loan Health Monitoring:</strong><br/>
-      Vyaparmitra sends an automated 3-question survey every month:<br/>
-      <em>1. Sales (GOOD/FALLING) | 2. EMI (ON_TIME/MISSED) | 3. Issues (NO/YES)</em>.<br/>
-      If 2 or more negative responses arrive, an automated <strong>Mentor Alert</strong> is triggered immediately for credit counseling.
-    `);
-  } else {
-    appendBotMessage(`
-      I'm your <strong>Vyaparmitra Advisor</strong>. You can ask me:
-      <ul style="margin-top:6px; padding-left:16px;">
-        <li><em>"Analyze this location for a bakery"</em></li>
-        <li><em>"What is my daily sales target for ₹30,000 rent?"</em></li>
-        <li><em>"Which scheme provides 35% subsidy?"</em></li>
-        <li><em>"Show competitor density around Pune"</em></li>
-      </ul>
-    `);
+  // Prepare Live Grounded Business Context
+  const context = {
+    category: state.category,
+    lat: state.lat,
+    lng: state.lng,
+    radius_km: state.radius_km,
+    shops_count: elements.statShopsCount.textContent || "Unknown",
+    population: elements.statPopulation.textContent || "Unknown",
+    competitors_count: elements.statCompetitorsCount.textContent || "0",
+    nearest_dist: elements.statNearestDist.textContent || "Unknown",
+    fixed_cost: state.fixed_cost,
+    profit_per_unit: state.profit_per_unit,
+    breakeven_units: elements.kpiBreakevenUnits.textContent || "Unknown",
+    daily_target: elements.kpiDailyTarget.textContent || "Unknown",
+  };
+
+  try {
+    let responseText = null;
+    try {
+      const res = await fetch(`${API_BASE}/analytics/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: userText, context: context }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        responseText = json.response;
+      }
+    } catch (e) {
+      console.warn("Direct /api/v1/analytics/chat failed, attempting fallback:", e);
+      const fallbackRes = await fetch(`${API_FALLBACK}/analytics/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: userText, context: context }),
+      });
+      if (fallbackRes.ok) {
+        const json = await fallbackRes.json();
+        responseText = json.response;
+      }
+    }
+
+    // Remove thinking indicator
+    const thinkingNode = document.getElementById(thinkingId);
+    if (thinkingNode) thinkingNode.remove();
+
+    if (responseText) {
+      appendBotMessage(formatMarkdown(responseText));
+
+      // If user asks to analyze or change location/break-even, trigger background sync
+      const queryLower = userText.toLowerCase();
+      if (queryLower.includes("analyze") || queryLower.includes("location") || queryLower.includes("update")) {
+        runFullAnalysis();
+      }
+    } else {
+      appendBotMessage(`
+        <p>I am analyzing your <strong>${state.category.toUpperCase()}</strong> setup at coordinates <strong>${state.lat}, ${state.lng}</strong>.</p>
+        <p>Your current monthly overhead is <strong>₹${state.fixed_cost.toLocaleString()}</strong> requiring <strong>${elements.kpiDailyTarget.textContent} daily sales</strong> to break even.</p>
+        <p><em>(Tip: Make sure the FastAPI backend is running on port 8000 with your Gemini key to receive streaming insights.)</em></p>
+      `);
+    }
+  } catch (err) {
+    console.error("Chatbot generation error:", err);
+    const thinkingNode = document.getElementById(thinkingId);
+    if (thinkingNode) thinkingNode.remove();
+    appendBotMessage(`<p style="color:#f87171;">⚠️ Network connection error connecting to Gemini AI. Please ensure your backend is running at http://127.0.0.1:8000.</p>`);
   }
 }
 

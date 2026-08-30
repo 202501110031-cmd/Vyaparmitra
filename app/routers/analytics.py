@@ -15,6 +15,8 @@ from app.schemas.analytics import (
     SWOTAnalysisResponse,
     MarketBriefRequest,
     MarketBriefResponse,
+    ChatAdvisorRequest,
+    ChatAdvisorResponse,
 )
 from app.services.analytics import (
     calculate_demand_supply_gap,
@@ -22,7 +24,7 @@ from app.services.analytics import (
     generate_swot_analysis,
 )
 from app.services.overpass import query_market_analysis
-from app.services.gemini import generate_market_intelligence_brief
+from app.services.gemini import generate_market_intelligence_brief, chat_with_advisor
 
 router = APIRouter(prefix="/analytics", tags=["AI / Analytics Engine"])
 
@@ -114,3 +116,18 @@ def market_brief(request: MarketBriefRequest) -> MarketBriefResponse:
         grade=opp_resp.grade,
         executive_summary=summary,
     )
+
+
+@router.post(
+    "/chat",
+    response_model=ChatAdvisorResponse,
+    summary="Conversational Mitra AI Advisor powered by Google Gemini",
+)
+def chat_advisor(request: ChatAdvisorRequest) -> ChatAdvisorResponse:
+    """
+    Real-time conversational thinking advisor for Indian micro-entrepreneurs.
+    Grounds answers in live OpenStreetMap POIs, population, competitors, break-even math, and schemes.
+    """
+    answer = chat_with_advisor(user_message=request.message, context=request.context)
+    return ChatAdvisorResponse(response=answer)
+

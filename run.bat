@@ -1,20 +1,11 @@
 @echo off
+REM Always switch to the directory where this script is located
+cd /d "%~dp0"
+
 echo ===================================================
-echo Starting Vyaparmitra Unified Backend Service...
+echo Starting Vyaparmitra Unified Studio & Backend...
+echo Working directory: %CD%
 echo ===================================================
-
-REM Check for virtual environment
-if not exist .venv (
-    echo Creating virtual environment .venv...
-    python -m venv .venv
-)
-
-REM Activate virtual environment
-call .venv\Scripts\activate
-
-REM Ensure dependencies are installed
-echo Checking dependencies...
-pip install -r requirements.txt
 
 REM Ensure .env exists
 if not exist .env (
@@ -24,6 +15,13 @@ if not exist .env (
 
 echo.
 echo Starting FastAPI server at http://127.0.0.1:8000
-echo Swagger UI docs available at http://127.0.0.1:8000/docs
+echo UI Dashboard: http://127.0.0.1:8000/
+echo Swagger Docs: http://127.0.0.1:8000/docs
 echo.
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+if %errorlevel% neq 0 (
+    echo.
+    echo Server stopped with error code %errorlevel%.
+    pause
+)
