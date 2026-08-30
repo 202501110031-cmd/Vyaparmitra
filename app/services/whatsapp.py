@@ -45,23 +45,34 @@ def _get_twilio_client():
     return Client(settings.twilio_account_sid, settings.twilio_auth_token)
 
 
+import re
+
+
+def format_whatsapp_number(phone: str) -> str:
+    """Sanitizes any phone string (with spaces, dashes, brackets) into 'whatsapp:+E164'."""
+    raw = phone.strip()
+    if raw.lower().startswith("whatsapp:"):
+        raw = raw[9:]
+    digits_and_plus = re.sub(r"[^\d+]", "", raw)
+    if not digits_and_plus.startswith("+"):
+        digits_and_plus = f"+{digits_and_plus}"
+    return f"whatsapp:{digits_and_plus}"
+
+
 def send_whatsapp_message(to_phone_number: str, body: str) -> dict:
     """
     Sends or simulates sending a WhatsApp message.
     Returns: {"status": "sent"|"simulated", "demo_mode": bool, "sid": str|None, "to": str}
     """
     settings = get_settings()
-    to_whatsapp = (
-        to_phone_number if to_phone_number.startswith("whatsapp:") else f"whatsapp:{to_phone_number}"
-    )
+    to_whatsapp = format_whatsapp_number(to_phone_number)
 
     if settings.demo_mode:
         logger.info("[DEMO_MODE] Simulated WhatsApp message to %s:\n%s", to_whatsapp, body)
         return {"status": "simulated", "demo_mode": True, "sid": None, "to": to_whatsapp}
 
     client = _get_twilio_client()
-    from_number = settings.twilio_whatsapp_from
-    from_whatsapp = from_number if from_number.startswith("whatsapp:") else f"whatsapp:{from_number}"
+    from_whatsapp = format_whatsapp_number(settings.twilio_whatsapp_from)
 
     try:
         message = client.messages.create(
