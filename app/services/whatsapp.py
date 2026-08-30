@@ -27,8 +27,11 @@ class WhatsAppSendError(Exception):
     """Raised when live WhatsApp dispatch fails or credentials are missing."""
 
 
+import importlib
+
+
 def _get_twilio_client():
-    """Lazily construct Twilio REST client when DEMO_MODE=false."""
+    """Lazily construct Twilio REST client when DEMO_MODE=false via dynamic importlib."""
     settings = get_settings()
     if not settings.twilio_account_sid or not settings.twilio_auth_token:
         raise WhatsAppSendError(
@@ -36,16 +39,13 @@ def _get_twilio_client():
             "Set DEMO_MODE=true to run without credentials, or add credentials to .env."
         )
     try:
-        from twilio.rest import Client
-    except ImportError as exc:
+        twilio_rest = importlib.import_module("twilio.rest")
+        client_cls = getattr(twilio_rest, "Client")
+        return client_cls(settings.twilio_account_sid, settings.twilio_auth_token)
+    except Exception as exc:
         raise WhatsAppSendError(
-            "The 'twilio' package is required when DEMO_MODE=false. Install with: pip install twilio"
+            f"The 'twilio' package is required when DEMO_MODE=false: {exc}. Install with: pip install twilio"
         ) from exc
-
-    return Client(settings.twilio_account_sid, settings.twilio_auth_token)
-
-
-import re
 
 
 def format_whatsapp_number(phone: str) -> str:
