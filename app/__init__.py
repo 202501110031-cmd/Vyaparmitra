@@ -1,0 +1,3 @@
+"""
+Vyaparmitra application package.
+"""

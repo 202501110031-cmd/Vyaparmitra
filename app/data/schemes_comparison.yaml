@@ -1,0 +1,40 @@
+# Static government MSME scheme comparison data for Feature 11.
+# Plain YAML so non-engineers on the team can edit this right up until the
+# demo without touching Python. Row order below defines display order.
+#
+# NOTE: figures are illustrative for the hackathon demo. Always show the
+# "final terms subject to official scheme guidelines" disclaimer in the UI.
+
+schemes:
+  - PMEGP
+  - PMFME
+  - MUDRA
+
+criteria:
+  - key: business_fit
+    label: "Business Fit"
+    values:
+      PMEGP: "High — best for new manufacturing/service ventures"
+      PMFME: "Very High — purpose-built for food processing units"
+      MUDRA: "Medium — broad micro-enterprise coverage, not sector-specific"
+
+  - key: subsidy
+    label: "Subsidy"
+    values:
+      PMEGP: "15–35% margin money subsidy (varies by category/area)"
+      PMFME: "35% capital subsidy, up to Rs. 10 lakh per unit"
+      MUDRA: "No direct subsidy — collateral-free loan only"
+
+  - key: loan_availability
+    label: "Loan Availability"
+    values:
+      PMEGP: "Yes — bank loan up to Rs. 50 lakh (manufacturing) / Rs. 20 lakh (service)"
+      PMFME: "Yes — bank loan linked to project cost, up to Rs. 10 lakh"
+      MUDRA: "Yes — Shishu / Kishor / Tarun tiers up to Rs. 10 lakh"
+
+  - key: best_for
+    label: "Best For"
+    values:
+      PMEGP: "New enterprise setup, first-generation entrepreneurs"
+      PMFME: "Food processing, agro-based micro units"
+      MUDRA: "Micro businesses needing quick, collateral-free working capital"
