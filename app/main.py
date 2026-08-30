@@ -95,6 +95,37 @@ for prefix in [settings.api_prefix, "/api"]:
     app.include_router(analytics.router, prefix=prefix)
 
 
+from fastapi.responses import FileResponse, HTMLResponse
+
+FRONTEND_DIR = settings.app_dir.parent / "frontend"
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/dashboard", include_in_schema=False)
+def serve_dashboard():
+    """Serves the Vyaparmitra AI Executive Studio frontend."""
+    index_file = FRONTEND_DIR / "index.html"
+    if index_file.exists():
+        return FileResponse(str(index_file))
+    return HTMLResponse("<h1>Vyaparmitra API running. Open frontend/index.html in browser.</h1>")
+
+
+@app.get("/styles.css", include_in_schema=False)
+def serve_css():
+    css_file = FRONTEND_DIR / "styles.css"
+    if css_file.exists():
+        return FileResponse(str(css_file), media_type="text/css")
+    return JSONResponse(status_code=404, content={"detail": "Not found"})
+
+
+@app.get("/app.js", include_in_schema=False)
+def serve_js():
+    js_file = FRONTEND_DIR / "app.js"
+    if js_file.exists():
+        return FileResponse(str(js_file), media_type="application/javascript")
+    return JSONResponse(status_code=404, content={"detail": "Not found"})
+
+
 @app.get("/health", response_model=HealthResponse, tags=["System"], summary="System liveness check")
 @app.get("/api/v1/health", response_model=HealthResponse, tags=["System"], include_in_schema=False)
 def health():

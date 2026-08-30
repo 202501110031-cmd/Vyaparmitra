@@ -122,6 +122,11 @@ Health Monitoring (WhatsApp):
 --------------------------------------------------------------------------------
 Vyaparmitra/
 │
+├── frontend/                 # Interactive Executive Dashboard & Mitra AI Chatbot
+│   ├── index.html            # Split-screen Leaflet OpenStreetMap & Studio UI
+│   ├── styles.css            # Dark glassmorphic fintech theme
+│   └── app.js                # Map, Chart.js, and API integration logic
+│
 ├── app/
 │   ├── main.py               # Application entrypoint & CORS configuration
 │   ├── config.py             # Settings & .env loading (pydantic-settings)

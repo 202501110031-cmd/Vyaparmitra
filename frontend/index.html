@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vyaparmitra AI — Hyperlocal MSME Advisory & Intelligence Platform</title>
+
+  <!-- Google Fonts: Outfit & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS for OpenStreetMap -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-container">
+
+    <!-- Top Navigation Bar -->
+    <header class="top-navbar">
+      <div class="brand-group">
+        <div class="brand-badge">
+          <span class="pulse-dot"></span>
+          <span class="brand-logo-icon">🗺️</span>
+        </div>
+        <div class="brand-text">
+          <h1>Vyaparmitra <span class="accent-badge">AI Studio</span></h1>
+          <p class="brand-sub">Hyperlocal MSME Advisory & Credit Intelligence Platform</p>
+        </div>
+      </div>
+
+      <div class="nav-controls">
+        <!-- Quick City Selector -->
+        <div class="control-item">
+          <label for="citySelect">Location:</label>
+          <select id="citySelect" class="styled-select">
+            <option value="28.6139,77.2090">New Delhi (CP)</option>
+            <option value="18.5204,73.8567" selected>Pune (Kothrud)</option>
+            <option value="19.0760,72.8777">Mumbai (Dadar)</option>
+            <option value="12.9716,77.5946">Bengaluru (Indiranagar)</option>
+            <option value="26.9124,75.7873">Jaipur (MI Road)</option>
+          </select>
+        </div>
+
+        <!-- Radius Selector -->
+        <div class="control-item">
+          <label for="radiusSelect">Radius:</label>
+          <select id="radiusSelect" class="styled-select">
+            <option value="5.0" selected>5 km</option>
+            <option value="10.0">10 km</option>
+          </select>
+        </div>
+
+        <!-- Business Category -->
+        <div class="control-item">
+          <label for="categorySelect">Trade:</label>
+          <select id="categorySelect" class="styled-select">
+            <option value="grocery" selected>Grocery / Kirana</option>
+            <option value="dairy">Dairy & Milk Parlour</option>
+            <option value="bakery">Bakery & Confectionery</option>
+            <option value="salon">Salon & Beauty Clinic</option>
+            <option value="pharmacy">Pharmacy / Chemist</option>
+            <option value="restaurant">Cafe / Fast Food</option>
+            <option value="food_processing">Food Processing Unit</option>
+            <option value="stationery">Stationery & Bookshop</option>
+            <option value="mobile_repair">Mobile Sales & Repair</option>
+          </select>
+        </div>
+
+        <!-- Analyze Button -->
+        <button id="btnRunAnalysis" class="btn btn-primary glow-btn">
+          <span class="btn-icon">⚡</span> Run Live Analysis
+        </button>
+
+        <!-- Backend Health Pill -->
+        <div id="backendStatusPill" class="status-pill status-checking">
+          <span class="status-indicator"></span>
+          <span id="backendStatusText">Connecting...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Split Studio Workspace -->
+    <main class="studio-layout">
+
+      <!-- LEFT PANE: Full Interactive OpenStreetMap Studio (55%) -->
+      <section class="map-pane">
+        <div class="map-wrapper">
+          <div id="osmMap"></div>
+
+          <!-- Floating Map Legend -->
+          <div class="floating-map-overlay map-legend">
+            <div class="legend-header">
+              <span class="legend-title">OSM Spatial Layers</span>
+              <span class="legend-toggle" id="legendCloseBtn">▾</span>
+            </div>
+            <div class="legend-items">
+              <div class="legend-row">
+                <span class="legend-marker center-marker"></span>
+                <span>Proposed Business (Center)</span>
+              </div>
+              <div class="legend-row">
+                <span class="legend-marker circle-marker shop-marker"></span>
+                <span>Shops & Competitors</span>
+              </div>
+              <div class="legend-row">
+                <span class="legend-marker circle-marker school-marker"></span>
+                <span>Colleges & Schools (Footfall)</span>
+              </div>
+              <div class="legend-row">
+                <span class="legend-marker circle-marker settlement-marker"></span>
+                <span>Villages & Settlements</span>
+              </div>
+              <div class="legend-row">
+                <span class="legend-marker range-marker"></span>
+                <span id="legendRadiusLabel">5 km Trade Catchment</span>
+              </div>
+            </div>
+            <div class="legend-hint">💡 Click anywhere on map to reposition shop</div>
+          </div>
+
+          <!-- Bottom Floating Quick Stats Banner -->
+          <div class="floating-map-overlay map-stats-bar">
+            <div class="stat-bubble">
+              <span class="stat-bubble-label">Active Shops</span>
+              <span id="statShopsCount" class="stat-bubble-val">—</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-bubble">
+              <span class="stat-bubble-label">Est. Population</span>
+              <span id="statPopulation" class="stat-bubble-val">—</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-bubble">
+              <span class="stat-bubble-label">Competitors</span>
+              <span id="statCompetitorsCount" class="stat-bubble-val">—</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-bubble">
+              <span class="stat-bubble-label">Nearest Competitor</span>
+              <span id="statNearestDist" class="stat-bubble-val">—</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANE: Chatbot & Live Intelligence Workspace (45%) -->
+      <section class="intel-pane">
+
+        <!-- Navigation Tabs -->
+        <nav class="pane-tabs">
+          <button class="tab-btn active" data-tab="tab-chat">
+            <span class="tab-icon">💬</span> Mitra AI Chatbot
+          </button>
+          <button class="tab-btn" data-tab="tab-opportunity">
+            <span class="tab-icon">🎯</span> Opportunity & SWOT
+          </button>
+          <button class="tab-btn" data-tab="tab-breakeven">
+            <span class="tab-icon">📊</span> Break-Even Math
+          </button>
+          <button class="tab-btn" data-tab="tab-schemes">
+            <span class="tab-icon">🏛️</span> Govt Schemes
+          </button>
+          <button class="tab-btn" data-tab="tab-whatsapp">
+            <span class="tab-icon">📱</span> WhatsApp Monitor
+          </button>
+        </nav>
+
+        <!-- TAB 1: MITRA AI CHATBOT ADVISOR -->
+        <div id="tab-chat" class="tab-content active">
+          <div class="chat-container">
+            <div class="chat-header">
+              <div class="chat-avatar">🤖</div>
+              <div class="chat-meta">
+                <h3>Mitra Advisory Assistant</h3>
+                <span class="chat-status">Online • Real-Time Spatial & Financial Intelligence</span>
+              </div>
+              <button id="btnClearChat" class="btn-ghost-sm" title="Clear chat history">Clear</button>
+            </div>
+
+            <!-- Chat Scroll Area -->
+            <div id="chatMessages" class="chat-messages">
+              <div class="chat-msg bot-msg">
+                <div class="msg-avatar">🤖</div>
+                <div class="msg-bubble">
+                  <p><strong>Namaste! I am Vyaparmitra AI.</strong></p>
+                  <p>I analyze micro-enterprise feasibility using live OpenStreetMap spatial data, break-even unit economics, and Indian credit schemes (PMEGP, PMFME, MUDRA).</p>
+                  <p>Select a location on the map or ask me anything:</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Suggestions Chips -->
+            <div class="chat-chips-scroll">
+              <button class="chip" data-prompt="Analyze this location for my chosen trade">📍 Analyze this location</button>
+              <button class="chip" data-prompt="What are the SWOT factors for a grocery store here?">🔍 SWOT Analysis</button>
+              <button class="chip" data-prompt="Calculate my break-even target if fixed rent is ₹25,000">📊 Break-Even Target</button>
+              <button class="chip" data-prompt="Which government loan scheme gives the highest subsidy?">🏛️ Best Govt Scheme</button>
+              <button class="chip" data-prompt="Simulate a WhatsApp health check survey for a borrower">📲 Send WhatsApp Survey</button>
+            </div>
+
+            <!-- Chat Input Area -->
+            <form id="chatForm" class="chat-input-bar">
+              <input type="text" id="chatInput" placeholder="Ask about competitors, break-even, subsidies, or location..." autocomplete="off" />
+              <button type="submit" class="btn btn-send glow-btn" id="btnSendMessage">
+                <span>Send</span> ➔
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- TAB 2: OPPORTUNITY & SWOT -->
+        <div id="tab-opportunity" class="tab-content">
+          <div class="intel-scroll">
+            
+            <!-- Opportunity Score Banner -->
+            <div class="glass-card score-hero-card">
+              <div class="score-circle-container">
+                <div class="score-circle" id="scoreCircle">
+                  <span id="scoreValue" class="score-number">—</span>
+                  <span class="score-max">/100</span>
+                </div>
+              </div>
+              <div class="score-details">
+                <div class="score-grade-badge" id="scoreGradeBadge">Grade: —</div>
+                <h4 id="scoreTitle">Market Opportunity Score</h4>
+                <p id="scoreSummary" class="text-muted">Click "Run Live Analysis" to calculate demand-supply balance and feasibility.</p>
+              </div>
+            </div>
+
+            <!-- Demand vs Supply Metrics -->
+            <div class="grid-2-col">
+              <div class="glass-card metric-card">
+                <div class="metric-card-header">
+                  <span class="metric-icon">👥</span>
+                  <h5>Population per Shop</h5>
+                </div>
+                <div id="metricCurrentPop" class="metric-large-val">—</div>
+                <div id="metricIdealPop" class="metric-sub-val">Benchmark: —</div>
+              </div>
+
+              <div class="glass-card metric-card">
+                <div class="metric-card-header">
+                  <span class="metric-icon">⚖️</span>
+                  <h5>Demand-Supply Status</h5>
+                </div>
+                <div id="metricGapStatus" class="metric-large-val" style="font-size: 1.1rem; color: #10b981;">—</div>
+                <div id="metricUnmetScore" class="metric-sub-val">Unmet demand score: —</div>
+              </div>
+            </div>
+
+            <!-- Factor Breakdown Table -->
+            <div class="glass-card">
+              <h4>Opportunity Factor Contribution</h4>
+              <div id="factorsList" class="factors-container">
+                <div class="placeholder-text">Run analysis to view weighted factor scores.</div>
+              </div>
+            </div>
+
+            <!-- 4-Quadrant SWOT Matrix -->
+            <div class="glass-card swot-wrapper">
+              <div class="card-header-flex">
+                <h4>AI SWOT Matrix (Locality Feasibility)</h4>
+                <span class="pill-badge">Gemini / Rule Engine</span>
+              </div>
+              <div class="swot-grid">
+                <div class="swot-box swot-strengths">
+                  <div class="swot-title">💪 Strengths</div>
+                  <ul id="swotStrengthsList"><li>Run analysis to populate</li></ul>
+                </div>
+                <div class="swot-box swot-weaknesses">
+                  <div class="swot-title">⚠️ Weaknesses</div>
+                  <ul id="swotWeaknessesList"><li>Run analysis to populate</li></ul>
+                </div>
+                <div class="swot-box swot-opportunities">
+                  <div class="swot-title">🚀 Opportunities</div>
+                  <ul id="swotOpportunitiesList"><li>Run analysis to populate</li></ul>
+                </div>
+                <div class="swot-box swot-threats">
+                  <div class="swot-title">🛡️ Threats</div>
+                  <ul id="swotThreatsList"><li>Run analysis to populate</li></ul>
+                </div>
+              </div>
+              <div id="swotAdvice" class="swot-advice-box">
+                <strong>Strategic Advice:</strong> Select your location and click Run Analysis.
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- TAB 3: BREAK-EVEN CALCULATOR -->
+        <div id="tab-breakeven" class="tab-content">
+          <div class="intel-scroll">
+            <div class="glass-card">
+              <h4>Interactive Break-Even Economics</h4>
+              <p class="text-muted">Adjust costs to model daily target sales and financial safety margins.</p>
+
+              <!-- Controls -->
+              <div class="slider-group">
+                <div class="slider-header">
+                  <label for="sliderFixedCost">Monthly Fixed Costs (Rent, Salaries, Electricity):</label>
+                  <span id="valFixedCost" class="slider-display">₹20,000</span>
+                </div>
+                <input type="range" id="sliderFixedCost" min="5000" max="100000" step="1000" value="20000" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <label for="sliderProfitUnit">Net Profit per Unit / Customer Ticket:</label>
+                  <span id="valProfitUnit" class="slider-display">₹100</span>
+                </div>
+                <input type="range" id="sliderProfitUnit" min="10" max="1000" step="10" value="100" />
+              </div>
+
+              <!-- Output KPI Cards -->
+              <div class="grid-3-col">
+                <div class="kpi-card">
+                  <span class="kpi-label">Monthly Units</span>
+                  <span id="kpiBreakevenUnits" class="kpi-val">200</span>
+                  <span class="kpi-sub">Units to cover fixed costs</span>
+                </div>
+                <div class="kpi-card highlight-card">
+                  <span class="kpi-label">Daily Sales Target</span>
+                  <span id="kpiDailyTarget" class="kpi-val">6.7</span>
+                  <span class="kpi-sub">Customers / day (30 days)</span>
+                </div>
+                <div class="kpi-card">
+                  <span class="kpi-label">Required Revenue</span>
+                  <span id="kpiRevenueNeeded" class="kpi-val">₹40,000</span>
+                  <span class="kpi-sub">At estimated 50% margin</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chart: 6-Month Projection -->
+            <div class="glass-card">
+              <div class="card-header-flex">
+                <h4>6-Month Projected Financial Trajectory</h4>
+                <span class="pill-badge">Ramp-up Curve</span>
+              </div>
+              <div class="chart-container">
+                <canvas id="breakevenChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: GOVERNMENT SCHEMES -->
+        <div id="tab-schemes" class="tab-content">
+          <div class="intel-scroll">
+            <div class="glass-card">
+              <h4>Credit Scheme Matcher</h4>
+              <p class="text-muted">Find matching subsidies and collateral-free loan limits across Indian schemes.</p>
+
+              <div class="scheme-form-grid">
+                <div class="form-field">
+                  <label for="schemeBusinessType">Business Sector:</label>
+                  <select id="schemeBusinessType" class="styled-select">
+                    <option value="Food Processing" selected>Food Processing / Agro</option>
+                    <option value="Manufacturing">Manufacturing</option>
+                    <option value="Service">Service Enterprise</option>
+                    <option value="Trading">Retail / Trading</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="schemeProjectCost">Project Cost / Loan Needed:</label>
+                  <select id="schemeProjectCost" class="styled-select">
+                    <option value="200000">₹2 Lakh (Mudra Shishu)</option>
+                    <option value="800000" selected>₹8 Lakh (Mudra Kishor / PMFME)</option>
+                    <option value="1500000">₹15 Lakh (PMEGP / Tarun)</option>
+                    <option value="2500000">₹25 Lakh (PMEGP Manufacturing)</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="schemeLocation">Location Type:</label>
+                  <select id="schemeLocation" class="styled-select">
+                    <option value="Rural" selected>Rural Area (Higher Subsidy)</option>
+                    <option value="Urban">Urban Area</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="schemeCategory">Applicant Category:</label>
+                  <select id="schemeCategory" class="styled-select">
+                    <option value="Eligible Category" selected>Special / Women / OBC / SC / ST</option>
+                    <option value="General">General</option>
+                  </select>
+                </div>
+              </div>
+
+              <button id="btnMatchSchemes" class="btn btn-secondary" style="margin-top: 15px;">
+                🔍 Evaluate My Scheme Eligibility
+              </button>
+            </div>
+
+            <!-- Matched Results Cards -->
+            <div id="matchedSchemesContainer" class="matched-cards-grid"></div>
+
+            <!-- Side-by-Side Scheme Comparison Matrix -->
+            <div class="glass-card" style="margin-top: 20px;">
+              <h4>Side-by-Side Scheme Comparison</h4>
+              <div class="table-responsive">
+                <table class="styled-table" id="schemesTable">
+                  <thead>
+                    <tr>
+                      <th>Evaluation Parameter</th>
+                      <th>PMEGP</th>
+                      <th>PMFME</th>
+                      <th>PMMY (Mudra)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Business Fit</strong></td>
+                      <td>High for manufacturing/service</td>
+                      <td>Tailor-made for food & agro units</td>
+                      <td>Broad micro-enterprise coverage</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Subsidy Benefit</strong></td>
+                      <td>15% to 35% margin subsidy</td>
+                      <td>35% capital subsidy up to ₹10 Lakh</td>
+                      <td>No subsidy (Collateral-free loan)</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Max Loan</strong></td>
+                      <td>Up to ₹50 Lakh (Mfg) / ₹20 Lakh (Service)</td>
+                      <td>Up to ₹10 Lakh per unit</td>
+                      <td>Up to ₹10 Lakh (Tarun tier)</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Best Suited For</strong></td>
+                      <td>First-gen entrepreneurs & new units</td>
+                      <td>Agro & packaged food processing</td>
+                      <td>Working capital & shop upgrades</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: WHATSAPP HEALTH MONITOR -->
+        <div id="tab-whatsapp" class="tab-content">
+          <div class="intel-scroll">
+            <div class="glass-card">
+              <div class="card-header-flex">
+                <h4>Post-Loan Health Check Simulator (Feature 9)</h4>
+                <span class="pill-badge" id="whatsappDemoModePill">DEMO SIMULATOR</span>
+              </div>
+              <p class="text-muted">Automated 3-question survey check-in dispatched to borrower via Twilio WhatsApp Sandbox.</p>
+
+              <div class="whatsapp-box">
+                <div class="chat-bubble borrower-prompt">
+                  <strong>📲 WhatsApp Automated Survey Template:</strong>
+                  <pre class="template-pre">Business Health Check
+
+1) How are sales?
+GOOD / FALLING
+
+2) EMI status?
+ON_TIME / MISSED
+
+3) Any issue?
+NO / YES
+
+Reply like: GOOD, ON_TIME, NO</pre>
+                </div>
+              </div>
+
+              <!-- Action Controls -->
+              <div class="whatsapp-action-grid">
+                <button id="btnSimulateHealthy" class="btn btn-outline-success">
+                  ✅ Simulate Healthy Reply: "GOOD, ON_TIME, NO"
+                </button>
+                <button id="btnSimulateDistress" class="btn btn-outline-danger">
+                  🚨 Simulate Distressed Reply: "FALLING, MISSED, YES"
+                </button>
+              </div>
+
+              <!-- Mentor Alert Notification Banner -->
+              <div id="mentorAlertBanner" class="alert-banner alert-hidden">
+                <div class="alert-icon">⚠️</div>
+                <div class="alert-body">
+                  <h5>Mentor Early Warning Alert Triggered!</h5>
+                  <p id="mentorAlertText">Borrower flagged 2 concerning indicators. Bank mentor assigned for credit counselling.</p>
+                </div>
+              </div>
+
+              <!-- Live Survey Logs -->
+              <div class="logs-container">
+                <div class="card-header-flex">
+                  <h5>Recent WhatsApp Activity Logs</h5>
+                  <button id="btnRefreshLogs" class="btn-ghost-sm">Refresh</button>
+                </div>
+                <div id="surveyLogsList" class="logs-list">
+                  <div class="log-item">Ready to test. Click a simulation button above.</div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+  </div>
+
+  <!-- Leaflet JS & Chart.js -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
