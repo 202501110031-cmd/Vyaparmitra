@@ -79,9 +79,9 @@ def market_brief(request: MarketBriefRequest) -> MarketBriefResponse:
     """
     geo_data, _ = query_market_analysis(request.lat, request.lng, request.radius_km)
     metrics = geo_data.get("metrics", {})
-    pop = geo_data.get("population_snapshot", {}).get("estimated_population", 10000)
-    total_shops = metrics.get("total_shops", 20)
-    colleges = metrics.get("schools_colleges", 4)
+    pop = geo_data.get("population_snapshot", {}).get("estimated_population", 0)
+    total_shops = metrics.get("total_shops", 0)
+    colleges = metrics.get("schools_colleges", 0)
 
     # Opportunity calculation
     opp_resp = compute_opportunity_score(

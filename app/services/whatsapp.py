@@ -3,7 +3,9 @@ WhatsApp Messaging Service (Feature 9).
 Supports Twilio WhatsApp Sandbox for production / live tests,
 and transparent DEMO_MODE simulation for offline evaluation.
 """
+import importlib
 import logging
+import re
 from typing import Optional
 
 from app.config import get_settings
@@ -25,9 +27,6 @@ SURVEY_TEMPLATE = (
 
 class WhatsAppSendError(Exception):
     """Raised when live WhatsApp dispatch fails or credentials are missing."""
-
-
-import importlib
 
 
 def _get_twilio_client():

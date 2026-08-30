@@ -116,7 +116,7 @@ Please write a 2-3 paragraph personalized eligibility briefing for this entrepre
             "Please note that final sanction is subject to official government and bank verification."
         )
     return (
-        f"Currently, your profile did not match the demo criteria for configured schemes. "
+        "Currently, your profile does not match the eligibility criteria for configured schemes. "
         "Consider reviewing your project cost or exploring local MSME support centers."
     )
 

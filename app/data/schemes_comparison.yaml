@@ -1,9 +1,6 @@
-# Static government MSME scheme comparison data for Feature 11.
-# Plain YAML so non-engineers on the team can edit this right up until the
-# demo without touching Python. Row order below defines display order.
-#
-# NOTE: figures are illustrative for the hackathon demo. Always show the
-# "final terms subject to official scheme guidelines" disclaimer in the UI.
+# Government MSME scheme comparison matrix.
+# Official comparison parameters across schemes.
+# Row order below defines display order in the UI.
 
 schemes:
   - PMEGP

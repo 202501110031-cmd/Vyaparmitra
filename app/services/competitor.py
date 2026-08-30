@@ -3,6 +3,7 @@ Competitor Mapping Service (Feature 3).
 Maps business categories to OpenStreetMap tags, searches within radius,
 calculates distances, and caches results.
 """
+import logging
 from typing import Dict, List, Optional, Tuple
 import httpx
 
@@ -10,6 +11,8 @@ from app.config import get_settings
 from app.core.cache import competitor_cache
 from app.core.geo import haversine_km, round_coord
 from app.schemas.competitor import Competitor, CompetitorQuery, CompetitorResponse
+
+logger = logging.getLogger("competitor_service")
 
 
 class OverpassError(RuntimeError):
@@ -81,7 +84,9 @@ def fetch_competitors_raw(
     """
     settings = get_settings()
     query = build_competitor_query(category, lat, lng, radius_km)
-    headers = {}
+    headers = {
+        "User-Agent": f"{settings.service_name}/1.0 (OpenStreetMap Competitor Analysis)",
+    }
     if settings.overpass_api_key:
         headers["X-API-Key"] = settings.overpass_api_key
 
@@ -157,20 +162,10 @@ def get_competitors(query: CompetitorQuery) -> CompetitorResponse:
             key, ttl_seconds=settings.competitor_cache_ttl_seconds, factory=_fetch
         )
     except Exception as exc:
-        # If upstream fails and no cache, fallback gracefully with demo data if in demo mode
+        # If upstream fails and no cache, return empty list safely instead of fake shop names
         if settings.demo_mode:
-            raw_elements = [
-                {
-                    "lat": query.lat + 0.004,
-                    "lon": query.lng + 0.003,
-                    "tags": {"name": f"Demo {query.category.title()} Hub A", "shop": query.category}
-                },
-                {
-                    "lat": query.lat - 0.006,
-                    "lon": query.lng - 0.005,
-                    "tags": {"name": f"Demo {query.category.title()} Store B", "shop": query.category}
-                }
-            ]
+            logger.warning("Competitor upstream query failed in demo mode: %s. Returning empty competitors list.", exc)
+            raw_elements = []
         else:
             raise
 

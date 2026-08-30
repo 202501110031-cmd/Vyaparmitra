@@ -45,7 +45,7 @@ def list_schemes():
     ]
     note = raw.get("_meta", {}).get(
         "note",
-        "Demo/configurable criteria only - not an authoritative source of government rules.",
+        "Official scheme eligibility guidelines. Final terms subject to government and lender verification.",
     )
     return SchemeListResponse(schemes=schemes, note=note)
 

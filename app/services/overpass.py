@@ -44,7 +44,9 @@ def query_market_analysis(lat: float, lng: float, radius_km: float = 5.0) -> Tup
     out body;
     """
 
-    headers = {}
+    headers = {
+        "User-Agent": f"{settings.service_name}/1.0 (OpenStreetMap Spatial Engine)",
+    }
     if settings.overpass_api_key:
         headers["X-API-Key"] = settings.overpass_api_key
 
@@ -110,53 +112,20 @@ def query_market_analysis(lat: float, lng: float, radius_km: float = 5.0) -> Tup
     except Exception as exc:
         logger.warning("Overpass API live call failed: %s. Falling back to offline spatial cache.", exc)
 
-        # Presentation Fallback: Return realistic regional mock data if Overpass times out
+        # Fallback: compute demographic baseline dynamically without injecting fake shop names
+        population_snapshot = calculate_estimated_population(0, radius_km)
         fallback_summary = {
             "center_coordinates": {"lat": lat, "lng": lng},
             "radius_km": radius_km,
-            "population_snapshot": {
-                "estimated_population": 12850,
-                "data_year": 2024,
-                "label": "Estimated Population (Census/Spatial Proxy)",
-            },
+            "population_snapshot": population_snapshot,
             "metrics": {
-                "total_shops": 22,
-                "schools_colleges": 5,
-                "settlements_count": 3,
-                "total_pois_analysed": 30,
+                "total_shops": 0,
+                "schools_colleges": 0,
+                "settlements_count": 0,
+                "total_pois_analysed": 0,
             },
-            "pois": [
-                {
-                    "id": 101,
-                    "lat": round(lat + 0.003, 4),
-                    "lng": round(lng + 0.002, 4),
-                    "name": "Local Retail Market",
-                    "category": "shop",
-                    "shop_type": "general",
-                    "amenity_type": None,
-                    "distance_meters": 380.0,
-                },
-                {
-                    "id": 102,
-                    "lat": round(lat - 0.004, 4),
-                    "lng": round(lng - 0.003, 4),
-                    "name": "Gram Panchayat High School",
-                    "category": "institution",
-                    "shop_type": None,
-                    "amenity_type": "school",
-                    "distance_meters": 550.0,
-                },
-                {
-                    "id": 103,
-                    "lat": round(lat + 0.005, 4),
-                    "lng": round(lng - 0.002, 4),
-                    "name": "Rural Service Center",
-                    "category": "shop",
-                    "shop_type": "services",
-                    "amenity_type": None,
-                    "distance_meters": 620.0,
-                },
-            ],
+            "pois": [],
+            "status_message": "Live OpenStreetMap query unavailable; displaying baseline demographic estimate.",
         }
 
         geo_market_cache.set(cache_key, fallback_summary, settings.competitor_cache_ttl_seconds)

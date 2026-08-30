@@ -1,0 +1,151 @@
+================================================================================
+                         VYAPARMITRA - PROJECT OVERVIEW
+             Hyperlocal MSME Advisory & Credit Intelligence Platform
+================================================================================
+
+1. WHAT IS VYAPARMITRA?
+--------------------------------------------------------------------------------
+Vyaparmitra is an intelligent backend platform designed for Indian Micro, Small, 
+and Medium Enterprises (MSMEs) and micro-credit lenders. It bridges the gap 
+between raw location data, financial feasibility, government scheme benefits, 
+and post-loan health tracking.
+
+Instead of generic business advice, Vyaparmitra uses hyperlocal spatial data 
+(OpenStreetMap), demographic heuristics, financial break-even models, AI-driven 
+SWOT analysis (Google Gemini), and proactive WhatsApp automated check-ins.
+
+
+2. CORE FEATURES & MODULES
+--------------------------------------------------------------------------------
+Feature 1 & 2: Geospatial POI Extraction & Population Engine
+  - Queries OpenStreetMap (via Overpass API) within a 5 km or 10 km radius.
+  - Identifies shops, educational institutions, villages, and settlements.
+  - Estimates local population using settlement clustering and regional census density.
+
+Feature 3: Competitor Mapping & Density
+  - Identifies direct competitors in specific categories (grocery, salon, cafe, etc.).
+  - Calculates radial distance to each competitor using the Haversine formula.
+  - Computes competitor density per square kilometer.
+
+Features 4, 5, 6: Demand-Supply Gap, Opportunity Scoring & AI SWOT
+  - Gap Analysis: Computes population-to-shop ratio to identify unmet demand.
+  - Opportunity Score: Generates a 0-100 score evaluating market feasibility.
+  - SWOT Analysis: Synthesizes Strengths, Weaknesses, Opportunities, and Threats 
+    using deterministic business rules with optional Google Gemini AI enrichment.
+
+Feature 8: Break-Even Financial Economics & Projections
+  - Calculates units required to cover fixed costs (Fixed Costs / Profit per Unit).
+  - Determines daily sales targets and 6-month projected run rates.
+
+Feature 9: WhatsApp Automated Health Checks & Mentor Alerts
+  - Sends scheduled 3-question survey check-ins via Twilio WhatsApp Sandbox.
+  - Collects health status: sales performance, EMI capability, and operational issues.
+  - Automatically triggers mentor/lender alerts if concerning answers exceed threshold.
+  - Includes a transparent DEMO_MODE for offline testing without Twilio credentials.
+
+Features 10, 11, 12: Government Scheme Engine & Comparison Matrix
+  - Rule-based matching for Indian credit schemes:
+    * PMEGP (Prime Minister's Employment Generation Programme)
+    * PM Mudra Yojana (Shishu, Kishore, Tarun)
+    * Stand-Up India
+    * PM SVANidhi (Street Vendors)
+  - Provides plain-language explanations, required documents, and side-by-side matrices.
+
+
+3. TECHNOLOGY STACK
+--------------------------------------------------------------------------------
+- Backend Framework: FastAPI (Python 3.10+)
+- Server: Uvicorn (ASGI)
+- Spatial / Mapping: OpenStreetMap (OSM) via Overpass API QL
+- Database: SQLite (via Python standard library / aiosqlite)
+- WhatsApp Integration: Twilio REST API / Twilio WhatsApp Sandbox
+- AI / LLM Engine: Google Gemini API (gemini-3.6-flash)
+- Task Scheduler: APScheduler (Background health survey dispatch)
+- Testing: Pytest (19 comprehensive integration and unit tests)
+
+
+4. KEY API ENDPOINTS
+--------------------------------------------------------------------------------
+System:
+  - GET  /health                      System liveness & demo mode status
+
+Geospatial & Competitors:
+  - POST /api/v1/market-analysis      Extract POIs, shops, and population snapshot
+  - GET  /api/v1/competitors          Get competitors for a business category & radius
+
+Analytics & Feasibility:
+  - POST /api/v1/analytics/gap-analysis       Compute unmet demand score
+  - POST /api/v1/analytics/opportunity-score Calculate 0-100 feasibility score
+  - POST /api/v1/analytics/swot              Generate 4-quadrant SWOT matrix
+
+Financial Modeling:
+  - POST /api/v1/breakeven/calculate  Calculate break-even units & monthly margin
+  - POST /api/v1/breakeven/project    Generate 6-month financial trajectory
+
+Government Schemes:
+  - POST /api/v1/schemes/match        Find eligible schemes based on profile
+  - GET  /api/v1/schemes/matrix       Side-by-side comparison of major schemes
+
+Health Monitoring (WhatsApp):
+  - POST /api/v1/health-checks/send-survey   Trigger WhatsApp survey to MSME
+  - POST /api/v1/health-checks/webhook       Ingest WhatsApp response from Twilio
+  - GET  /api/v1/health-checks/logs          View health survey logs & alert statuses
+
+
+5. HOW TO RUN THE PROJECT
+--------------------------------------------------------------------------------
+1. Prerequisites:
+   - Python 3.10 or newer installed.
+
+2. Install Dependencies:
+   pip install -r requirements.txt
+
+3. Configure Environment (.env):
+   - By default, DEMO_MODE=true runs without external API keys.
+   - For live WhatsApp: Add TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN.
+   - For AI SWOT: Add GEMINI_API_KEY.
+   - OpenStreetMap requires NO API KEY (works out of the box).
+
+4. Start the Application:
+   uvicorn app.main:app --reload --port 8000
+   (Or double click `run.bat` on Windows)
+
+5. Interactive API Documentation:
+   - Swagger UI: http://127.0.0.1:8000/docs
+   - ReDoc:      http://127.0.0.1:8000/redoc
+
+6. Run Automated Test Suite:
+   pytest
+
+
+6. PROJECT DIRECTORY STRUCTURE
+--------------------------------------------------------------------------------
+Vyaparmitra/
+│
+├── app/
+│   ├── main.py               # Application entrypoint & CORS configuration
+│   ├── config.py             # Settings & .env loading (pydantic-settings)
+│   ├── database.py           # SQLite schema creation & connection management
+│   │
+│   ├── core/                 # Utility helpers (spatial hashing & in-memory cache)
+│   ├── data/                 # Government schemes JSON & comparison YAML
+│   ├── schemas/              # Pydantic request & response models
+│   ├── routers/              # API route definitions
+│   └── services/             # Core business logic:
+│       ├── overpass.py       # OpenStreetMap Overpass client
+│       ├── competitor.py     # Competitor filtering & distance math
+│       ├── population.py     # Demographic heuristics
+│       ├── analytics.py      # Gap analysis & opportunity scoring
+│       ├── gemini.py         # AI SWOT synthesis
+│       ├── breakeven.py      # Financial calculations
+│       ├── schemes_matrix.py # Government scheme comparisons
+│       ├── whatsapp.py       # Twilio WhatsApp messaging client
+│       └── scheduler.py      # Background periodic survey scheduler
+│
+├── tests/                    # 19 automated pytest cases
+├── .env                      # Active runtime secrets & configurations
+├── .env.example              # Template environment file
+├── requirements.txt          # Python dependency list
+├── run.bat                   # Quick launcher script for Windows
+└── README.md                 # Complete technical documentation
+================================================================================
