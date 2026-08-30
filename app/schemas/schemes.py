@@ -63,6 +63,15 @@ class SchemeExplanationResponse(BaseModel):
     mandatory_disclaimer: str
 
 
+class SchemeAIExplanationResponse(BaseModel):
+    profile: BusinessProfile
+    matched_scheme_ids: List[str]
+    explanations: List[SchemeExplanation]
+    ai_narrative: str
+    language: str
+    mandatory_disclaimer: str
+
+
 class SchemeInfo(BaseModel):
     scheme_id: str
     scheme_name: str

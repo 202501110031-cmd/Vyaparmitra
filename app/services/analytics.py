@@ -241,28 +241,24 @@ def generate_swot_analysis(request: SWOTAnalysisRequest) -> SWOTAnalysisResponse
         "Leverage government schemes like MUDRA/PMEGP to subsidize initial capital expenditures."
     )
 
-    # Optional Gemini AI enhancement if API key is present
+    # Gemini AI enhancement if available
     grounding_source = "Deterministic Spatial Grounding"
     if settings.gemini_api_key:
         try:
-            # We can invoke Gemini API to enrich the strategic advice
-            prompt = (
-                f"You are a hyperlocal MSME consultant for Vyaparmitra. "
-                f"Business: {request.category}. Population: {request.estimated_population}. "
-                f"Competitors: {request.competitor_count}. Fixed Cost: {request.fixed_cost}. "
-                f"Break-even: {request.breakeven_units} units. "
-                f"Provide a concise 2-sentence actionable growth tip for the business owner."
+            from app.services.gemini import generate_swot_growth_strategy
+            ai_advice = generate_swot_growth_strategy(
+                category=request.category,
+                population=request.estimated_population,
+                competitors=request.competitor_count,
+                fixed_cost=request.fixed_cost,
+                breakeven_units=request.breakeven_units,
+                nearest_km=request.nearest_competitor_km,
             )
-            # Safe call with timeout
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent?key={settings.gemini_api_key}"
-            payload = {"contents": [{"parts": [{"text": prompt}]}]}
-            res = httpx.post(url, json=payload, timeout=8.0)
-            if res.status_code == 200:
-                ai_text = res.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-                strategic_advice = f"{strategic_advice} [AI Insight: {ai_text}]"
+            if ai_advice:
+                strategic_advice = f"{strategic_advice}\n\n[Gemini AI Tactical Growth Plan]:\n{ai_advice}"
                 grounding_source = f"Hybrid (Spatial Grounding + {settings.gemini_model})"
         except Exception as e:
-            logger.debug("Gemini API call skipped: %s", e)
+            logger.debug("Gemini SWOT generation skipped: %s", e)
 
     return SWOTAnalysisResponse(
         category=request.category,

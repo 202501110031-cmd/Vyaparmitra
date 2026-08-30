@@ -75,3 +75,22 @@ class SWOTAnalysisResponse(BaseModel):
     threats: List[str]
     strategic_advice: str
     grounding_source: str  # Deterministic spatial heuristic / Gemini GenAI
+
+
+class MarketBriefRequest(BaseModel):
+    category: str
+    lat: float
+    lng: float
+    radius_km: float = 5.0
+
+
+class MarketBriefResponse(BaseModel):
+    category: str
+    location: Dict[str, float]
+    radius_km: float
+    estimated_population: int
+    total_shops: int
+    colleges: int
+    opportunity_score: float
+    grade: str
+    executive_summary: str

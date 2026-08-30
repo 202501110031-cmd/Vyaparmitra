@@ -49,7 +49,7 @@ class Settings(BaseSettings):
 
     # --- AI / LLM Configuration ---
     gemini_api_key: Optional[str] = None
-    gemini_model: str = "gemini-1.5-flash"
+    gemini_model: str = "gemini-3.6-flash"
 
     # --- Data Paths ---
     app_dir: Path = APP_DIR

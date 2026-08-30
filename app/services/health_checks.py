@@ -69,20 +69,37 @@ def _tokenize(message: str) -> List[str]:
 def parse_survey_response(message: str) -> dict:
     """
     Parse free-text response into sales_status, emi_status, and issue_status.
-    Requires at least 3 tokens.
+    Accepts 3 tokens, and falls back to Gemini NLU for conversational language.
     """
     tokens = _tokenize(message)
-    if len(tokens) < 3:
-        raise MalformedSurveyResponseError(
-            f"Could not parse survey response '{message}'. Expected 3 answers "
-            "such as 'GOOD, ON_TIME, NO' (sales, EMI, issue)."
-        )
+    # Standard format has short tokens (<= 15 chars each like GOOD, ON_TIME, NO)
+    is_standard = (
+        len(tokens) >= 3
+        and len(tokens[0]) <= 15
+        and len(tokens[1]) <= 15
+        and len(tokens[2]) <= 15
+    )
+    if is_standard:
+        return {
+            "sales_status": tokens[0],
+            "emi_status": tokens[1],
+            "issue_status": tokens[2],
+        }
 
-    return {
-        "sales_status": tokens[0],
-        "emi_status": tokens[1],
-        "issue_status": tokens[2],
-    }
+    # Attempt Gemini NLU for natural conversational sentences (e.g. Hindi/Hinglish/English)
+    from app.services.gemini import interpret_conversational_whatsapp
+    interpreted = interpret_conversational_whatsapp(message)
+    if interpreted:
+        return {
+            "sales_status": interpreted["sales_status"],
+            "emi_status": interpreted["emi_status"],
+            "issue_status": interpreted["issue_status"],
+        }
+
+    raise MalformedSurveyResponseError(
+        f"Could not parse survey response '{message}'. Expected 3 answers "
+        "such as 'GOOD, ON_TIME, NO' (sales, EMI, issue) or a clear conversational sentence."
+    )
 
 
 def _is_concerning(field: str, value: str) -> bool:

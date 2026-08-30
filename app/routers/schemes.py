@@ -2,13 +2,14 @@
 Router for Government Schemes (Features 10, 11, 12).
 Handles matching, condition-by-condition explanation, catalog listing, and side-by-side comparison.
 """
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from app.config import get_settings
 from app.schemas.schemes import (
     BusinessProfile,
     ConditionResult,
     ExplanationCondition,
+    SchemeAIExplanationResponse,
     SchemeComparisonResponse,
     SchemeExplanation,
     SchemeExplanationResponse,
@@ -118,6 +119,61 @@ def explain_schemes(profile: BusinessProfile):
     return SchemeExplanationResponse(
         profile=profile,
         explanations=explanations,
+        mandatory_disclaimer=settings.mandatory_disclaimer,
+    )
+
+
+@router.post(
+    "/explain-ai",
+    response_model=SchemeAIExplanationResponse,
+    summary="Feature 12 + Gemini AI: Conversational multilingual scheme explanation",
+)
+def explain_schemes_ai(profile: BusinessProfile, language: str = Query("english", description="Preferred language (e.g., english, hindi, hinglish, marathi)")):
+    """
+    Combines deterministic condition evaluation with Google Gemini 3.6 Flash.
+    Returns both structured condition results and an empathetic natural-language narrative.
+    """
+    settings = get_settings()
+    try:
+        raw_results = rules_engine.explain_schemes(profile.model_dump())
+    except rules_engine.SchemeDataError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    explanations = [
+        SchemeExplanation(
+            scheme_id=r["scheme_id"],
+            scheme_name=r["scheme_name"],
+            passed=r["passed"],
+            score=r["score"],
+            conditions=[
+                ExplanationCondition(
+                    condition=c["condition"],
+                    passed=c["passed"],
+                    actual=c.get("actual"),
+                    expected=c.get("expected"),
+                )
+                for c in r["conditions"]
+            ],
+            disclaimer=r["disclaimer"],
+        )
+        for r in raw_results
+    ]
+
+    matched_ids = [r["scheme_id"] for r in raw_results if r.get("passed")]
+
+    from app.services.gemini import explain_scheme_eligibility_ai
+    ai_narrative = explain_scheme_eligibility_ai(
+        profile=profile.model_dump(),
+        evaluations=raw_results,
+        language=language,
+    )
+
+    return SchemeAIExplanationResponse(
+        profile=profile,
+        matched_scheme_ids=matched_ids,
+        explanations=explanations,
+        ai_narrative=ai_narrative,
+        language=language,
         mandatory_disclaimer=settings.mandatory_disclaimer,
     )
 
